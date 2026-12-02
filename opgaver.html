@@ -18,8 +18,8 @@ input[type=text],input[type=date]{background:#1b1d1f;border:1px solid var(--line
 .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .top .sp{flex:1}
 .date{font-size:1.25rem;font-weight:600;min-width:230px;text-align:center;text-transform:capitalize}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.cols{display:grid;grid-template-columns:1fr;gap:18px}
+#app{max-width:1000px;margin:0 auto}
 .col{background:var(--panel);border-radius:12px;padding:14px}
 .bar{height:26px;background:#1b1d1f;border-radius:13px;overflow:hidden;margin-bottom:12px;position:relative}
 .bar i{display:block;height:100%;transition:width .3s,background .3s}
@@ -46,8 +46,7 @@ input[type=text],input[type=date]{background:#1b1d1f;border:1px solid var(--line
 .stbox.can{cursor:pointer;outline:1px dashed var(--sel)}
 .stbox h3{margin:0 0 4px;font-size:1rem}
 .panel{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:14px}
-.panel .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-@media(max-width:700px){.panel .two{grid-template-columns:1fr}}
+.panel .two{display:grid;grid-template-columns:1fr;gap:18px}
 .row{display:flex;align-items:center;gap:8px;padding:3px 0}
 .row label{flex:1;cursor:pointer}
 .row.off label{color:var(--mute);text-decoration:line-through}
@@ -72,7 +71,8 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const fromIso=s=>{const[a,b,c]=s.split('-');return new Date(a,b-1,c)};
 const nice=s=>fromIso(s).toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'});
 const enc=encodeURIComponent;
-const BL=[{id:'b1',t:'8:00–8:30'},{p:'Pause',t:'8:30–8:50'},{id:'b2',t:'8:50–10:00'},{id:'b3',t:'10:00–11:30'},{p:'Frokost',t:'11:30–12:20'},{id:'b4',t:'12:20–14:00'}];
+const SPLITS=['9:30','10:00','10:30','11:00'];
+const blocks=(sp)=>{sp=SPLITS.includes(sp)?sp:'10:00';return[{id:'b1',t:'8:00–8:30'},{p:'Pause',t:'8:30–8:50'},{id:'b2',t:'8:50–'+sp},{id:'b3',t:sp+'–11:30'},{p:'Frokost',t:'11:30–12:20'},{id:'b4',t:'12:20–14:00'}]};
 const DAGE=[['man','Man'],['tir','Tir'],['ons','Ons'],['tor','Tor'],['fre','Fre']];
 const dk=()=>['son','man','tir','ons','tor','fre','lor'][fromIso(date).getDay()];
 const off=(s,p)=>(s.fri||[]).includes(dk()+'-'+p);
@@ -123,7 +123,7 @@ const wk=(d=date)=>WK[fromIso(d).getDay()];
 const isOv=(d=date)=>!!(S.skema[d]&&S.skema[d].ov);
 const shown=(d=date)=>isOv(d)?S.skema[d]:(S.skema[wk(d)]||{});
 const skKey=()=>isOv()?date:wk();
-const rowsSk=k=>{const o=S.skema[k]||{},r=BL.filter(b=>b.id&&o[b.id]).map(b=>[b.id,o[b.id],b.t]);if(o.ov)r.unshift(['ov','1','Afviger fra ugeskemaet']);return r};
+const rowsSk=k=>{const o=S.skema[k]||{},r=blocks(o.sp).filter(b=>b.id&&o[b.id]).map(b=>[b.id,o[b.id],b.t]);if(o.sp)r.unshift(['sp',o.sp,'Delingstid']);if(o.ov)r.unshift(['ov','1','Afviger fra ugeskemaet']);return r};
 const day=()=>S.days[date]||(S.days[date]={am:{},pm:{},st:{}});
 const act=()=>S.students.filter(s=>s.on);
 const tasks=()=>S.tasks.filter(t=>t.on);
@@ -166,7 +166,7 @@ function skemaPanel(){const ov=isOv(),sh=shown();
   return`<div class="panel"><h2>Skema – ${nice(date)}</h2>`+
   (ov?`<p class="note" style="margin-top:0">Denne dag afviger fra ugeskemaet. Rettelser gælder kun i dag. <button data-a="skreset">Gå tilbage til ugeskemaet</button></p>`
      :`<p class="note" style="margin-top:0">Du retter det faste ugeskema for alle <b>${WKN[wk()]}e</b>. Det gemmes og gælder hver uge. <button data-a="skov">Ret kun denne dag</button></p>`)+
-  `<table class="tl">`+BL.map(b=>b.p?`<tr class="pz"><td>${b.t}</td><td>${b.p}</td></tr>`:`<tr><td>${b.t}</td><td><textarea data-sk2="${b.id}" placeholder="Fx Dansk: læs side 12 / Matematik: procent">${esc(sh[b.id]||'')}</textarea></td></tr>`).join('')+`</table><p class="note">Skemaet vises for eleverne, når du trykker Del med elever.</p></div>`}
+  `<p style="margin:0 0 10px">Formiddagen deles kl. <select data-sp="1">${SPLITS.map(x=>`<option${x===(sh.sp||'10:00')?' selected':''}>${x}</option>`).join('')}</select></p><table class="tl">`+blocks(sh.sp).map(b=>b.p?`<tr class="pz"><td>${b.t}</td><td>${b.p}</td></tr>`:`<tr><td>${b.t}</td><td><textarea data-sk2="${b.id}" placeholder="Fx Dansk: læs side 12 / Matematik: procent">${esc(sh[b.id]||'')}</textarea></td></tr>`).join('')+`</table><p class="note">Skemaet vises for eleverne, når du trykker Del med elever.</p></div>`}
 function studRows(){return S.students.map(x=>{const n=(x.fri||[]).length;
   return`<div class="row${x.on?'':' off'}"><input type="checkbox" id="c${x.id}" ${x.on?'checked':''} data-t="s:${x.id}"><label for="c${x.id}">${esc(x.navn)}${n?'<span class="tag">reduceret skema</span>':''}</label><button data-sk="${x.id}">Skema</button><button data-del="s:${x.id}" title="Slet helt">Slet</button></div>`
   +(skOpen===x.id?`<div class="sk"><table><tr><th></th>${DAGE.map(d=>`<th>${d[1]}</th>`).join('')}</tr>${[['am','Før'],['pm','Efter']].map(p=>`<tr><th>${p[1]}</th>${DAGE.map(d=>`<td><input type="checkbox" data-f="${x.id}:${d[0]}-${p[0]}" ${(x.fri||[]).includes(d[0]+'-'+p[0])?'':'checked'} title="Til stede"></td>`).join('')}</tr>`).join('')}</table><small class="empty">Flueben = til stede. Fjern fluebenet, hvor eleven har fri.</small></div>`:'')}).join('')||'<span class="empty">Ingen endnu</span>'}
@@ -193,7 +193,7 @@ function addItem(k){const i=$(k==='adds'?'#ns':k==='addt'?'#nt':'#nc'),n=i.value
   mark(true);render();$(k==='adds'?'#ns':k==='addt'?'#nt':'#nc').focus()}
 async function doShare(){
   const d=day();msg='Sender…';link='';render();
-  const snap={u:Date.now(),d:date,s:BL.map(b=>b.p?{t:b.t,p:b.p}:{t:b.t,x:shown()[b.id]||''}),t:tasks().map(x=>({n:x.navn,h:x.h,
+  const snap={u:Date.now(),d:date,s:blocks(shown().sp).map(b=>b.p?{t:b.t,p:b.p}:{t:b.t,x:shown()[b.id]||''}),t:tasks().map(x=>({n:x.navn,h:x.h,
     am:act().filter(s=>!stOf(d,s.id)&&d.am[s.id]===x.id).map(s=>s.navn),
     pm:act().filter(s=>!stOf(d,s.id)&&d.pm[s.id]===x.id).map(s=>s.navn)}))};
   try{await post({a:'publish',snap});msg='Delt ✓ Eleverne ser nu planen for '+nice(date)+'.';
@@ -242,6 +242,7 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('chip')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.sk2;if(id){const k=skKey();(S.skema[k]||(S.skema[k]={}))[id]=e.target.value;mark(false,null,k)}});
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.sp){const k=skKey();(S.skema[k]||(S.skema[k]={})).sp=e.target.value;mark(false,null,k);render();return}
   if(e.target.dataset&&e.target.dataset.a==='pick'&&e.target.value){date=e.target.value;link='';msg='';render()}});
 window.addEventListener('beforeunload',e=>{if(dirtyL||dirtyD.size||dirtyS.size||busy){e.preventDefault();e.returnValue=''}});
 boot();
