@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dagens opgaver</title>
+<style>
+*{box-sizing:border-box}
+#app{max-width:900px;margin:0 auto}
+body{margin:0;padding:18px;background:#222426;color:#eceeef;font:19px/1.35 "Segoe UI",system-ui,-apple-system,sans-serif}
+h1{font-size:1.5rem;margin:0}
+h2{font-size:1.2rem;margin:22px 0 8px}
+.date{font-size:1.15rem;color:#c9cdd0;text-transform:capitalize;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.card{border-left:7px solid var(--b);background:var(--c);border-radius:8px;padding:9px 10px}
+.card h3{margin:0 0 6px;font-size:1rem}
+.chip{display:inline-block;background:#3d4145;border-radius:16px;padding:3px 11px;margin:2px 4px 2px 0;cursor:pointer}
+.chip.me{background:#e3c06a;color:#1b1d1f;font-weight:600}
+.mybox{background:#3a3320;border-left:6px solid #e3c06a;border-radius:8px;padding:10px 12px;margin-top:12px}
+.lk{background:none;border:1px solid #6b6f73;color:#c9cdd0;border-radius:8px;padding:2px 10px;margin-left:8px;font:inherit;font-size:.85rem;cursor:pointer}
+.empty,.note{color:#9ba1a6}
+.note{font-size:.9rem;margin-top:22px}
+.tl{width:100%;border-collapse:collapse}.tl td{padding:6px 8px;vertical-align:top;border-bottom:1px solid #3a3e42}.tl td:first-child{white-space:nowrap;color:#9ba1a6;width:1%}
+.tl .pz td{color:#9ba1a6;font-size:.9rem;background:#26292b}.tl .tx{white-space:pre-wrap}
+.warn{background:#4a3f22;border-radius:8px;padding:8px 12px;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="app"><p class="empty">Henter dagens opgaver…</p></div>
+<script>
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const nice=s=>{const[a,b,c]=s.split('-');return new Date(a,b-1,c).toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'})};
+const U=new URLSearchParams(location.search).get('u')||'https://script.google.com/macros/s/AKfycbzM_m4uXdP-dcCK4YZaHPO6abYWtXtwwH5UmUM3z7XdnO1mqa0tuR30TNmsoQi90hcW/exec';
+let ME='',LAST=null;try{ME=localStorage.getItem('hvh-mig')||''}catch(x){}
+function sv(){try{ME?localStorage.setItem('hvh-mig',ME):localStorage.removeItem('hvh-mig')}catch(x){}}
+function draw(){if(LAST)document.getElementById('app').innerHTML=view(LAST)}
+function view(v){
+  let h='<h1>Dagens opgaver</h1>';
+  if(!v.d){return h+'<p class="empty">Der er ikke delt en plan endnu.</p>'}
+  h+=`<div class="date">${nice(v.d)}</div>`;
+  if(v.d!==iso(new Date()))h+='<div class="warn">Denne plan er ikke fra i dag. Spørg din underviser.</div>';
+  if(ME){const my=p=>{const t=v.t.find(t=>t[p].includes(ME));return t?esc(t.n):'–'};
+    h+=`<div class="mybox"><b>${esc(ME)}</b>: ${v.t.some(t=>t.am.includes(ME)||t.pm.includes(ME))?`før frokost <b>${my('am')}</b> · efter frokost <b>${my('pm')}</b>`:'du står ikke på en opgave i dag'}<button class="lk" data-clear="1">Ikke mig</button></div>`}
+  else h+='<p class="note">Tryk på dit navn for at finde dig selv næste gang.</p>';
+  if(v.s&&v.s.length)h+='<h2>Skema</h2><table class="tl">'+v.s.map(b=>b.p?`<tr class="pz"><td>${esc(b.t)}</td><td>${esc(b.p)}</td></tr>`:`<tr><td>${esc(b.t)}</td><td class="tx">${b.x?esc(b.x):'<span class="empty">–</span>'}</td></tr>`).join('')+'</table>';
+  for(const[p,label]of[['am','Før frokost'],['pm','Efter frokost']]){
+    const list=v.t.filter(t=>t[p].length);
+    h+=`<h2>${label}</h2><div class="grid">`+(list.map(t=>`<div class="card" style="--b:hsl(${t.h} 35% 50%);--c:hsl(${t.h} 14% 25%)"><h3>${esc(t.n)}</h3>${t[p].map(n=>`<span class="chip${n===ME?' me':''}" data-n="${esc(n)}" tabindex="0">${esc(n)}</span>`).join('')}</div>`).join('')||'<span class="empty">Ingen opgaver fordelt endnu</span>')+'</div>'}
+  return h+`<p class="note">Opdateret ${new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})}. Siden opdaterer sig selv. Står dit navn ikke på listen, så spørg din underviser.</p>`}
+async function hent(){
+  const el=document.getElementById('app');
+  if(!U){el.innerHTML='<p>Linket mangler en adresse. Bed din underviser om elevlinket.</p>';return}
+  try{const r=await fetch(U+'?a=elev',{cache:'no-store'});LAST=await r.json();el.innerHTML=view(LAST)}
+  catch(e){if(!el.querySelector('h1'))el.innerHTML='<p>Kunne ikke hente planen. Prøv igen om lidt.</p>'}}
+document.getElementById('app').addEventListener('click',x=>{
+  if(x.target.closest('[data-clear]')){ME='';sv();draw();return}
+  const n=x.target.closest('[data-n]');if(n){ME=n.dataset.n;sv();draw()}});
+document.getElementById('app').addEventListener('keydown',x=>{const n=x.target.closest&&x.target.closest('[data-n]');if(n&&(x.key==='Enter'||x.key===' ')){x.preventDefault();ME=n.dataset.n;sv();draw()}});
+hent();setInterval(hent,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)hent()});
+</script>
+</body>
+</html>
